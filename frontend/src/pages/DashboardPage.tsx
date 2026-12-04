@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, BookOpen, CheckCircle2, FileText, GitCompareArrows, MessageSquareText, Plus, Sparkles, UploadCloud } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { api, errorMessage } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import type { Conversation, DocumentItem } from '../types';
+
+interface Summary { total_documents:number; processed_documents:number; available_models:string[]; recent_conversations:Conversation[] }
+export default function DashboardPage() {
+  const [summary,setSummary]=useState<Summary>({total_documents:0,processed_documents:0,available_models:[],recent_conversations:[]});
+  const [documents,setDocuments]=useState<DocumentItem[]>([]); const [error,setError]=useState(''); const [loading,setLoading]=useState(true); const {user}=useAuth();
+  useEffect(()=>{ Promise.all([api.get('/api/dashboard/summary'),api.get('/api/documents')]).then(([s,d])=>{setSummary(s.data);setDocuments(d.data);}).catch(e=>setError(errorMessage(e))).finally(()=>setLoading(false)); },[]);
+  const firstName=(user?.display_name||user?.email?.split('@')[0]||'there').split(/[ ._-]/)[0];
+  const recentDocs=documents.slice(0,4);
+  return <div className="page-stack">
+    <section className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR INTELLIGENCE DESK</div><h1>Good to see you, {firstName}.</h1><p>Everything you need to understand, compare and choose with confidence.</p></div><Link to="/documents" className="button primary"><Plus size={17}/> Add brochure</Link></section>
+    {error && <div className="alert error">{error}</div>}
+    <motion.section className="hero-panel" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}}><div className="hero-copy"><div className="hero-tag"><Sparkles size={14}/> YOUR AUTOMOTIVE CONSULTANT</div><h2>Better questions.<br/><span>Clearer car decisions.</span></h2><p>Ask about features, compare vehicle variants and explore what matters most — with answers grounded in your uploaded Hyundai brochures.</p><Link to="/assistant" className="button light-button">Start a conversation <ArrowUpRight size={16}/></Link></div><div className="hero-graphic"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-car"><BookOpen size={48}/></div><div className="hero-chip chip-top"><CheckCircle2 size={14}/> Source-backed answers</div><div className="hero-chip chip-bottom"><GitCompareArrows size={14}/> Model comparisons</div></div></motion.section>
+    <section className="stat-grid">
+      <div className="stat-card"><div className="stat-icon blue"><FileText size={19}/></div><span>Active brochures</span><strong>{loading?'—':summary.total_documents}</strong><small>Uploaded to your library</small></div>
+      <div className="stat-card"><div className="stat-icon green"><CheckCircle2 size={19}/></div><span>Ready for questions</span><strong>{loading?'—':summary.processed_documents}</strong><small>Successfully indexed</small></div>
+      <div className="stat-card"><div className="stat-icon violet"><BookOpen size={19}/></div><span>Vehicle models</span><strong>{loading?'—':summary.available_models.length}</strong><small>{summary.available_models.slice(0,3).join(' · ')||'Add a brochure to begin'}</small></div>
+    </section>
+    <section className="dashboard-columns"><div className="surface-card"><div className="section-heading"><div><span className="eyebrow">GET STARTED</span><h3>What would you like to do?</h3></div></div><div className="action-grid"><Link to="/assistant" className="action-tile"><div className="action-icon blue"><MessageSquareText size={20}/></div><div><b>Ask the AI assistant</b><span>Get answers from your brochures</span></div><ArrowUpRight size={17}/></Link><Link to="/compare" className="action-tile"><div className="action-icon violet"><GitCompareArrows size={20}/></div><div><b>Compare vehicles</b><span>Explore differences side by side</span></div><ArrowUpRight size={17}/></Link><Link to="/documents" className="action-tile"><div className="action-icon green"><UploadCloud size={20}/></div><div><b>Manage brochures</b><span>Upload and organize documents</span></div><ArrowUpRight size={17}/></Link></div></div>
+      <div className="surface-card recent-card"><div className="section-heading"><div><span className="eyebrow">YOUR LIBRARY</span><h3>Recent brochures</h3></div><Link to="/documents" className="text-link">View all <ArrowUpRight size={14}/></Link></div>{recentDocs.length?recentDocs.map(doc=><div className="recent-file" key={doc.id}><div className="file-mini"><FileText size={17}/></div><div className="recent-file-meta"><b>{doc.file_name}</b><span>{doc.vehicle_name} · v{doc.version}</span></div><span className={`status-badge ${doc.processing_status}`}>{doc.processing_status}</span></div>):<div className="empty-mini"><FileText size={22}/><span>Your brochure library is waiting.</span><Link to="/documents">Upload a PDF</Link></div>}</div></section>
+    <section className="recent-conversations surface-card"><div className="section-heading"><div><span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h3>Recent conversations</h3></div><Link to="/assistant" className="text-link">Open assistant <ArrowUpRight size={14}/></Link></div>{summary.recent_conversations.length?<div className="conversation-list">{summary.recent_conversations.map(c=><Link key={c.id} to={`/assistant?conversation=${c.id}`} className="conversation-row"><div className="conversation-icon"><MessageSquareText size={17}/></div><b>{c.title}</b><span>{new Date(c.updated_at).toLocaleDateString()}</span><ArrowUpRight size={15}/></Link>)}</div>:<p className="muted-text">Your saved conversations will appear here.</p>}</section>
+  </div>;
+}
