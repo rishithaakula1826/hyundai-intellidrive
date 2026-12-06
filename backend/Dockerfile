@@ -9,4 +9,4 @@ COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
 RUN mkdir -p /app/storage/uploads /app/storage/chroma
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
